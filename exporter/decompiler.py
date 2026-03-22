@@ -7,6 +7,7 @@ import gc
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
 
+import ida_bytes
 import ida_funcs
 import ida_hexrays
 import ida_idp
@@ -48,7 +49,7 @@ class DecompileResult:
 def _get_callers(func_ea: int) -> List[int]:
     callers: set = set()
     for ref in idautils.XrefsTo(func_ea, 0):
-        if idc.is_code(idc.get_full_flags(ref.frm)):
+        if ida_bytes.is_code(ida_bytes.get_full_flags(ref.frm)):
             caller_func = ida_funcs.get_func(ref.frm)
             if caller_func:
                 callers.add(caller_func.start_ea)
@@ -61,7 +62,7 @@ def _get_callees(func_ea: int) -> List[int]:
     if not func:
         return []
     for head in idautils.Heads(func.start_ea, func.end_ea):
-        if idc.is_code(idc.get_full_flags(head)):
+        if ida_bytes.is_code(ida_bytes.get_full_flags(head)):
             for ref in idautils.XrefsFrom(head, 0):
                 if ref.type in (ida_xref.fl_CF, ida_xref.fl_CN):
                     target = ida_funcs.get_func(ref.to)

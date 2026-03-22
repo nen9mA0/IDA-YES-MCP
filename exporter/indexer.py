@@ -13,10 +13,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
+import ida_ida
+import ida_idaapi
 import ida_entry
 import ida_nalt
 import ida_segment
-import idaapi
 
 from .decompiler import DecompileResult, FuncInfo
 
@@ -39,22 +40,26 @@ class BinaryInfo:
 
 def get_binary_info() -> BinaryInfo:
     """Collect basic metadata about the currently loaded IDB."""
-    info = idaapi.get_inf_structure()
 
     name = os.path.basename(ida_nalt.get_input_file_path() or "unknown")
 
     try:
-        proc = info.procname
-    except AttributeError:
-        try:
-            proc = info.procName
-        except AttributeError:
-            proc = "unknown"
-
-    bitness = "64-bit" if info.is_64bit() else "32-bit"
+        proc = ida_ida.inf_get_procname()
+    except Exception:
+        proc = "unknown"
 
     try:
-        ft = info.filetype
+        if ida_ida.inf_is_64bit():
+            bitness = "64-bit"
+        elif ida_ida.inf_is_32bit_exactly():
+            bitness = "32-bit"
+        else:
+            bitness = "16-bit"
+    except Exception:
+        bitness = "unknown"
+
+    try:
+        ft = ida_ida.inf_get_filetype()
         ft_map = {
             0: "Binary", 1: "MS-DOS EXE", 2: "Old EXE", 3: "COM",
             6: "PE", 7: "ELF", 8: "COFF", 11: "Mach-O", 25: "PE64",
@@ -64,12 +69,14 @@ def get_binary_info() -> BinaryInfo:
         filetype = "unknown"
 
     try:
-        ep = hex(info.start_ea) if info.start_ea != idaapi.BADADDR else "none"
+        start_ea = ida_ida.inf_get_start_ea()
+        ep = hex(start_ea) if start_ea != ida_idaapi.BADADDR else "none"
     except Exception:
         ep = "none"
 
     try:
-        min_ea, max_ea = hex(info.min_ea), hex(info.max_ea)
+        min_ea = hex(ida_ida.inf_get_min_ea())
+        max_ea = hex(ida_ida.inf_get_max_ea())
     except Exception:
         min_ea = max_ea = "unknown"
 
